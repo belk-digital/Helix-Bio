@@ -13,6 +13,7 @@
     "format": "prettier --write .",
     "lint": "cross-env NODE_OPTIONS=--no-deprecation eslint .",
     "payload": "cross-env NODE_OPTIONS=--no-deprecation payload",
+    "shipstation-webhook": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env.local scripts/shipstation-register-webhook.ts",
     "migrate-wc": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env.local scripts/migrate-all-wc.ts",
     "migrate-affiliates": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env.local scripts/migrate-affiliates.ts",
     "migrate-coupons-fix": "cross-env NODE_OPTIONS=--no-deprecation tsx --env-file=.env.local scripts/migrate-coupons-fix.ts",
