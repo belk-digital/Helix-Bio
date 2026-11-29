@@ -4,7 +4,6 @@ import type { Metadata } from 'next'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
 
-import { FadeUp } from '@/components/motion/FadeUp'
 import { BlogPostCard } from '@/components/editorial/BlogPostCard'
 import { StaggerChildren } from '@/components/motion/StaggerChildren'
 import { ReadingProgress } from '@/components/editorial/ReadingProgress'
@@ -292,8 +291,7 @@ export default async function BlogPostPage({
           </aside>
 
           <article className="max-w-[820px] w-full mx-auto lg:mx-0 space-y-10">
-            <FadeUp>
-              <div className="space-y-10">
+            <div className="space-y-10">
                 {isGuidePage && (
                   <div className="w-full -mt-4 mb-8">
                     <CalculatorsHub isEmbedded={true} />
@@ -342,8 +340,7 @@ export default async function BlogPostPage({
                       : undefined
                   }
                 />
-              </div>
-            </FadeUp>
+            </div>
           </article>
         </div>
 

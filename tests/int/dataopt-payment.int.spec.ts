@@ -1,7 +1,7 @@
 import crypto from 'crypto'
 import { describe, it, expect } from 'vitest'
 import { buildOrderSku, buildJurisdictionCode } from '@/app/(frontend)/(shop)/checkout/dataoptHelpers'
-import { verifyWebhookSignature } from '@/app/api/webhooks/dataopt/route'
+import { verifyWebhookSignature } from '@/lib/dataopt/dataoptHelpers'
 
 describe('Data-opt payment gateway', () => {
   describe('buildOrderSku', () => {

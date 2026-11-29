@@ -1,6 +1,6 @@
-import crypto from 'crypto'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
+import { verifyWebhookSignature } from '@/lib/dataopt/dataoptHelpers'
 
 // Ping endpoint from Data-opt's own webhook (documented as X-DataOpt-Signature: sha256={hex},
 // HMAC-SHA256 over the raw body using the merchant API key as the signing secret). Signature
@@ -12,25 +12,6 @@ import configPromise from '@payload-config'
 // Either way, the body is only ever used to learn *which* order to check — the actual paid/failed
 // verdict always comes from syncDataOptPaymentStatus's own authenticated call to Data-opt, which
 // can't be forged by whoever POSTs here.
-export function verifyWebhookSignature(rawBody: string, signatureHeader: string | null, signingSecret: string | undefined): boolean {
-  if (!signatureHeader || !signingSecret) return false
-
-  const match = signatureHeader.match(/^sha256=(.+)$/)
-  if (!match) return false
-  const providedSignature = match[1]
-
-  const expectedSignature = crypto.createHmac('sha256', signingSecret).update(rawBody).digest('hex')
-
-  try {
-    const providedBuf = Buffer.from(providedSignature, 'hex')
-    const expectedBuf = Buffer.from(expectedSignature, 'hex')
-    if (providedBuf.length !== expectedBuf.length) return false
-    return crypto.timingSafeEqual(providedBuf, expectedBuf)
-  } catch {
-    return false
-  }
-}
-
 export async function POST(req: Request) {
   try {
     const rawBody = await req.text()
