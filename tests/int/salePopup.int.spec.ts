@@ -3,8 +3,9 @@ import React from 'react'
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
 import { SALE_TIERS } from '@/lib/sale/autoDiscount'
 
-const DURING = new Date('2026-11-19T12:00:00.000Z')
-const AFTER = new Date('2026-11-24T18:30:00.000Z')
+const DURING = new Date('2026-12-01T12:00:00.000Z')
+/** The Winter Sale is open-ended: no instant may switch the popup off. */
+const FAR_FUTURE = new Date('2030-06-15T00:00:00.000Z')
 
 let pathname = '/'
 vi.mock('next/navigation', () => ({ usePathname: () => pathname }))
@@ -57,30 +58,28 @@ describe('SalePopup', () => {
     expect(container.querySelector('[role="dialog"]')).toBeTruthy()
   })
 
-  it('shows the supplied banner, and the banner itself is the link to /shop', async () => {
+  it('carries no artwork at all — the Black Friday banner was removed, not replaced', async () => {
     const Popup = await freshPopup()
     const { container } = await openPopup(Popup)
 
-    const img = container.querySelector('img')!
-    // next/image rewrites src through the optimiser, so assert on the source path
-    expect(img.outerHTML).toContain('early-black-friday-banner.png')
-    expect(img.outerHTML).not.toContain('halloween')
-    // The supplied PNG's own pixel dimensions, so its aspect ratio is preserved
-    // and next/image only ever scales it down.
-    expect(img.getAttribute('width')).toBe('1672')
-    expect(img.getAttribute('height')).toBe('941')
-    expect(img.closest('a')!.getAttribute('href')).toBe('/shop')
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.innerHTML).not.toContain('early-black-friday-banner.png')
+    expect(container.innerHTML.toLowerCase()).not.toContain('black friday')
+    expect(container.innerHTML.toLowerCase()).not.toContain('halloween')
   })
 
-  it('alt text states the offer and matches the sale module rates', async () => {
+  it('states the offer as text, driven by the sale module, and links to /shop', async () => {
     const Popup = await freshPopup()
     const { container } = await openPopup(Popup)
-    const alt = container.querySelector('img')!.getAttribute('alt')!
 
     for (const tier of SALE_TIERS) {
-      expect(alt).toContain(`${tier.percent}% off`)
+      expect(container.textContent).toContain(`${tier.percent}% off`)
     }
-    expect(alt).toMatch(/research use only/i)
+    expect(container.textContent).toMatch(/winter sale/i)
+    expect(container.textContent).toMatch(/research use only/i)
+
+    const link = container.querySelector('a[aria-label="Shop the sale"]')!
+    expect(link.getAttribute('href')).toBe('/shop')
   })
 
   it('closes on the X, on Escape and on a backdrop click', async () => {
@@ -116,7 +115,7 @@ describe('SalePopup', () => {
     await act(async () => {
       fireEvent.click(screen.getByLabelText('Close'))
     })
-    expect(window.localStorage.getItem('helix-black-friday-popup-dismissed')).toBe('1')
+    expect(window.localStorage.getItem('helix-winter-sale-popup-dismissed')).toBe('1')
     cleanup()
 
     // A fresh module + fresh mount stands in for a reload or a new tab
@@ -140,7 +139,7 @@ describe('SalePopup', () => {
   })
 
   it('the badge can itself be dismissed, and stays gone', async () => {
-    window.localStorage.setItem('helix-black-friday-popup-dismissed', '1')
+    window.localStorage.setItem('helix-winter-sale-popup-dismissed', '1')
     const Popup = await freshPopup()
     let container!: HTMLElement
     await act(async () => {
@@ -151,10 +150,10 @@ describe('SalePopup', () => {
       fireEvent.click(screen.getByLabelText('Dismiss sale badge'))
     })
     expect(container.innerHTML).toBe('')
-    expect(window.localStorage.getItem('helix-black-friday-badge-dismissed')).toBe('1')
+    expect(window.localStorage.getItem('helix-winter-sale-badge-dismissed')).toBe('1')
   })
 
-  it('the banner link points at plain /shop and closes the popup', async () => {
+  it('the offer link points at plain /shop and closes the popup', async () => {
     const Popup = await freshPopup()
     const { container } = await openPopup(Popup)
     const cta = screen.getByLabelText('Shop the sale')
@@ -178,27 +177,29 @@ describe('SalePopup', () => {
     }
   })
 
-  it('renders nothing after the sale end date', async () => {
-    vi.setSystemTime(AFTER)
+  it('still renders far in the future — the sale has no end date', async () => {
+    vi.setSystemTime(FAR_FUTURE)
     const Popup = await freshPopup()
     const { container } = await openPopup(Popup)
-    expect(container.innerHTML).toBe('')
+    expect(container.innerHTML).not.toBe('')
+    expect(container.textContent).toMatch(/winter sale/i)
   })
 
-  it('states the end date as plain text, with no countdown', async () => {
+  it('carries no end-date wording, no countdown and no expiry of any kind', async () => {
     const Popup = await freshPopup()
     const { container } = await openPopup(Popup)
+    const text = container.textContent || ''
 
     expect(container.innerHTML).not.toMatch(/\d{1,2}:\d{2}:\d{2}/) // no ticking clock
-    // Derived from SALE_ENDS_AT, so the copy cannot state a different day from
-    // the one the discount actually stops on.
-    expect(container.textContent).toMatch(
-      /ends tuesday, november 24 at 11:59 pm ist \(1:29 pm et\)/i,
-    )
-    expect(container.textContent).toMatch(/research use only/i)
+    expect(text).not.toMatch(/ends/i)
+    expect(text).not.toMatch(/expires?/i)
+    expect(text).not.toMatch(/until/i)
+    expect(text).not.toMatch(/last chance/i)
+    expect(text).not.toMatch(/ist|et\)/i)
+    expect(text).toMatch(/research use only/i)
   })
 
-  it('states the exclusions, so no shopper expects 30% off BAC water or needles', async () => {
+  it('states the exclusions, so no shopper expects 40% off BAC water or needles', async () => {
     const Popup = await freshPopup()
     const { container } = await openPopup(Popup)
     expect(container.textContent).toMatch(/bac water, needles, kits and bundles are excluded/i)

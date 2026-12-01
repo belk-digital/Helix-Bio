@@ -16,7 +16,7 @@ import { LEGACY_ANNOUNCEMENTS, CouponBox } from './AnnouncementLegacy'
  * no controls.
  *
  * Two sets, chosen by the sale clock:
- *  - while the Early Black Friday sale runs: the three sale messages, white on
+ *  - while the Winter Sale runs: the three sale messages, white on
  *    black, matching the sale banner
  *  - once it expires: the evergreen announcements that ran before it, with their
  *    click-to-copy coupon pills

@@ -6,7 +6,7 @@ import { availableStockOf } from '@/lib/products/availableStock'
 import { SALE_TIERS } from '@/lib/sale/autoDiscount'
 
 /**
- * The 30% OFF marker on a product card.
+ * The 40% OFF marker on a product card.
  *
  * It must appear on exactly the products the discount will actually apply to:
  * eligible, in stock, while the sale runs. Anything else — an excluded product,
@@ -15,8 +15,9 @@ import { SALE_TIERS } from '@/lib/sale/autoDiscount'
  * price and the checkout is what has to keep it.
  */
 
-const DURING = new Date('2026-11-19T12:00:00.000Z')
-const AFTER = new Date('2026-11-24T18:30:00.000Z')
+const DURING = new Date('2026-12-01T12:00:00.000Z')
+/** The Winter Sale is open-ended: no instant may switch the badge off. */
+const FAR_FUTURE = new Date('2030-06-15T00:00:00.000Z')
 
 /** The badge is mount-gated against hydration mismatch, so let the effect run. */
 async function renderBadge(props: Record<string, unknown>) {
@@ -41,9 +42,9 @@ afterEach(() => {
 })
 
 describe('SaleBadge — what it advertises', () => {
-  it('case 1 — an eligible in-stock product shows 30% OFF', async () => {
+  it('case 1 — an eligible in-stock product shows 40% OFF', async () => {
     const text = await shows({ productSlug: 'bpc-157', stock: 500 })
-    expect(text.toLowerCase()).toBe('30% off')
+    expect(text.toLowerCase()).toBe('40% off')
     // The figure comes from the sale module, never a literal in the view.
     expect(text).toContain(String(SALE_TIERS[SALE_TIERS.length - 1].percent))
   })
@@ -59,7 +60,7 @@ describe('SaleBadge — what it advertises', () => {
     ]) {
       cleanup()
       const text = await shows({ productSlug: slug, stock: 995 })
-      expect(text.toLowerCase(), `${slug} should be badged`).toBe('30% off')
+      expect(text.toLowerCase(), `${slug} should be badged`).toBe('40% off')
     }
   })
 
@@ -97,9 +98,9 @@ describe('SaleBadge — what it advertises', () => {
     }
   })
 
-  it('shows nothing once the sale has ended, however much stock there is', async () => {
-    vi.setSystemTime(AFTER)
-    expect(await shows({ productSlug: 'bpc-157', stock: 500 })).toBe('')
+  it('keeps showing far in the future — the sale has no end date', async () => {
+    vi.setSystemTime(FAR_FUTURE)
+    expect(await shows({ productSlug: 'bpc-157', stock: 500 })).toBe('40% off')
   })
 
   it('renders no element at all when hidden, not an empty box', async () => {
@@ -147,6 +148,6 @@ describe('availableStockOf — the shared rule behind the badge', () => {
 
     expect(await shows({ productSlug: 'bpc-157', stock: availableStockOf(retired) })).toBe('')
     cleanup()
-    expect(await shows({ productSlug: 'bpc-157', stock: availableStockOf(stocked) })).toBe('30% off')
+    expect(await shows({ productSlug: 'bpc-157', stock: availableStockOf(stocked) })).toBe('40% off')
   })
 })

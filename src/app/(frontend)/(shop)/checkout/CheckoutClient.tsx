@@ -347,16 +347,20 @@ export function CheckoutClient() {
   const selectedMethodObj = visibleShippingMethods.find(m => m.method === shippingMethod) || visibleShippingMethods[0]
   const shippingCost = selectedMethodObj?.price || 0
   const isExpressShipping = shippingMethod.toLowerCase().includes('express')
-  const qualifiesForFreeShipping = appliedCoupon?.freeShipping || false
-  const finalShipping = (qualifiesForFreeShipping && !isExpressShipping && !isInternational) ? 0 : shippingCost
-  // Coupons never stack with the auto-tier — the larger wins. Mirrors the
-  // recomputation in checkout/actions.ts so this summary matches what is charged.
+  // Exactly one promotion wins — the sale, the coupon, or free shipping valued
+  // at the shipping it would waive. Mirrors the recomputation in
+  // checkout/actions.ts so this summary matches what is charged.
+  const waivableShipping =
+    (appliedCoupon?.freeShipping && !isExpressShipping && !isInternational) ? shippingCost : 0
   const discountChoice = chooseDiscount(
     sale,
     appliedCoupon ? appliedCoupon.discount || 0 : 0,
     appliedCoupon ? `${t('discount')}${appliedCoupon.code ? ` (${appliedCoupon.code})` : ''}` : '',
+    waivableShipping,
   )
   const discountAmount = discountChoice.amount
+  const qualifiesForFreeShipping = discountChoice.freeShippingApplied
+  const finalShipping = qualifiesForFreeShipping ? 0 : shippingCost
   const subtotalAfterDiscount = Math.max(0, round2(subtotal - discountAmount))
 
   // Calculate dynamic fees

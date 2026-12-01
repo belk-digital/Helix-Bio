@@ -140,12 +140,10 @@ export async function createPaymentIntent(
     }
   }
 
-  // Tier discount recomputed from live prices and the authoritative variant isKit
-  // flags — never taken from the browser. Coupons never stack: the larger wins.
+  // Sale recomputed from live prices and the authoritative variant isKit flags —
+  // never taken from the browser.
   const saleLines = await buildSaleLines(items, liveItems, payload)
   const sale = computeSaleDiscount(saleLines)
-  const choice = chooseDiscount(sale, couponAmount, couponLabel)
-  discountAmount = choice.amount
 
   const methods = await getShippingMethods()
   const selectedMethod = resolveShippingMethod(methods, shippingMethodName, country)
@@ -158,12 +156,22 @@ export async function createPaymentIntent(
   }
 
   const shippingCost = selectedMethod?.price || 0
-
-  const subtotalAfterDiscount = round2(Math.max(0, subtotal - discountAmount))
   const isInternational = !!country && country !== 'US'
   const isExpressShipping = shippingMethodName.toLowerCase().includes('express')
-  const qualifiesForFreeShipping = freeShipping || false
-  const finalShipping = (qualifiesForFreeShipping && !isExpressShipping && !isInternational) ? 0 : shippingCost
+
+  // Exactly one promotion wins. Free shipping competes as a third arm valued at
+  // the shipping it would actually waive, so it can no longer ride on top of the
+  // product discount. Shipping is resolved before the choice because its value
+  // is an input to it. Express and international are never waivable, so they
+  // enter the comparison at zero.
+  const waivableShipping = (freeShipping && !isExpressShipping && !isInternational) ? shippingCost : 0
+  const choice = chooseDiscount(sale, couponAmount, couponLabel, waivableShipping)
+  discountAmount = choice.amount
+
+  const subtotalAfterDiscount = round2(Math.max(0, subtotal - discountAmount))
+  // Waive shipping only when free shipping is the single winning promotion.
+  const qualifiesForFreeShipping = choice.freeShippingApplied
+  const finalShipping = qualifiesForFreeShipping ? 0 : shippingCost
 
   // Calculate dynamic processing fees
   const activeFees = await getActiveProcessingFees()
@@ -300,8 +308,6 @@ export async function createPayloadOrder(
   // persisted order total are derived from one rule rather than two.
   const saleLines = await buildSaleLines(items, liveItems, payload, productsCache)
   const sale = computeSaleDiscount(saleLines)
-  const saleChoice = chooseDiscount(sale, couponAmount, couponLabel)
-  discountAmount = saleChoice.amount
 
   const methods = await getShippingMethods()
   const selectedMethod = resolveShippingMethod(methods, shippingMethodName, formData?.country)
@@ -314,12 +320,17 @@ export async function createPayloadOrder(
   }
 
   const shippingCost = selectedMethod?.price || 0
-
-  const subtotalAfterDiscount = round2(Math.max(0, subtotal - discountAmount))
   const isInternational = !!formData?.country && formData.country !== 'US'
   const isExpressShipping = shippingMethodName.toLowerCase().includes('express')
-  const qualifiesForFreeShipping = freeShipping || false
-  const finalShipping = (qualifiesForFreeShipping && !isExpressShipping && !isInternational) ? 0 : shippingCost
+
+  // One winning promotion, same rule and same ordering as createPaymentIntent.
+  const waivableShipping = (freeShipping && !isExpressShipping && !isInternational) ? shippingCost : 0
+  const saleChoice = chooseDiscount(sale, couponAmount, couponLabel, waivableShipping)
+  discountAmount = saleChoice.amount
+
+  const subtotalAfterDiscount = round2(Math.max(0, subtotal - discountAmount))
+  const qualifiesForFreeShipping = saleChoice.freeShippingApplied
+  const finalShipping = qualifiesForFreeShipping ? 0 : shippingCost
 
   // Calculate dynamic processing fees
   const activeFees = await getActiveProcessingFees()

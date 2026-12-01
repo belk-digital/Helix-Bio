@@ -1,5 +1,5 @@
 /**
- * Early Black Friday — automatic cart discount on eligible products.
+ * Winter Sale — automatic cart discount on eligible products.
  *
  * Single source of truth for the rule. The cart drawer, cart page, checkout
  * summary AND the two server-side totals paths (createPaymentIntent /
@@ -13,24 +13,25 @@
  */
 
 /**
- * Sale window. Both are fixed instants compared against `now` exactly the way
- * the Coupons collection compares `expiresAt`. Every sale surface — the
- * discount, the banner popup, the announcement bar, the marquee and the cart
- * card — reads these two values, so moving a date here moves all of them.
+ * Sale window. Both are instants compared against `now` exactly the way the
+ * Coupons collection compares `expiresAt`. Every sale surface — the discount,
+ * the popup, the announcement bar, the marquee and the cart card — reads these
+ * two values, so a change here moves all of them.
  *
  * SALE_STARTS_AT is null, which means the sale is live the moment this code
  * deploys. Set it to an ISO instant to gate the start instead.
  *
- * SALE_ENDS_AT: Nov 24 2026, 11:59 PM IST. IST is UTC+5:30 year-round (no DST),
- * so 23:59 IST on the 24th is 18:29Z the same day.
+ * SALE_ENDS_AT is null: the Winter Sale is open-ended and runs until the owner
+ * explicitly asks for it to stop. There is deliberately no expiry instant, no
+ * countdown and no scheduled deactivation anywhere in the codebase.
+ *
+ * To retire the sale, set SALE_ENDS_AT to an ISO instant in the past. That one
+ * edit stops the discount and hides every sale surface, exactly the way the
+ * previous Early Black Friday promotion retired itself.
  */
-export const SALE_NAME = 'Early Black Friday'
+export const SALE_NAME = 'Winter Sale'
 export const SALE_STARTS_AT: string | null = null
-export const SALE_ENDS_AT = '2026-11-24T18:29:00.000Z'
-
-/** Timezone the end date is advertised in, so copy cannot drift from the instant. */
-export const SALE_ENDS_TIMEZONE = 'Asia/Kolkata'
-export const SALE_ENDS_TIMEZONE_LABEL = 'IST'
+export const SALE_ENDS_AT: string | null = null
 
 /** Free-shipping threshold already advertised by the marquee and the shipping zones. */
 export const FREE_SHIPPING_THRESHOLD = 300
@@ -45,12 +46,16 @@ export type SaleTier = {
 }
 
 /**
- * Ordered low -> high. Early Black Friday is a single flat tier with no minimum
- * purchase, so every eligible cart gets the same rate. The tier machinery is
- * kept because the cart, checkout and progress card all read their figures off
- * it, and a future multi-tier sale needs only this array back.
+ * Ordered low -> high. The Winter Sale is a single flat tier with no minimum
+ * purchase and no minimum quantity, so every eligible cart gets the same rate —
+ * one eligible item is enough. The tier machinery is kept because the cart,
+ * checkout and progress card all read their figures off it, and a future
+ * multi-tier sale needs only this array back.
+ *
+ * `rate` drives the money and `percent` drives every label, so the two must
+ * always be changed together or the store advertises a rate it does not charge.
  */
-export const SALE_TIERS: SaleTier[] = [{ rate: 0.3, percent: 30, over: 0 }]
+export const SALE_TIERS: SaleTier[] = [{ rate: 0.4, percent: 40, over: 0 }]
 
 /** True while the sale has exactly one rate, so no "unlock the next tier" copy applies. */
 export const IS_FLAT_SALE = SALE_TIERS.length === 1
@@ -143,8 +148,13 @@ export function isExcludedLine(line: SaleCartLine): boolean {
   return isExcludedProduct(line.productSlug, line.variantSku)
 }
 
+/**
+ * A null SALE_ENDS_AT means the sale never expires on its own — the open-ended
+ * Winter Sale. Setting it to a past instant is what stops the promotion.
+ */
 export function isSaleActive(now: Date = new Date()): boolean {
   if (SALE_STARTS_AT && now < new Date(SALE_STARTS_AT)) return false
+  if (!SALE_ENDS_AT) return true
   return now < new Date(SALE_ENDS_AT)
 }
 
@@ -188,7 +198,7 @@ export type SaleDiscount = {
   amount: number
   rate: number
   percent: number
-  /** e.g. "Early Black Friday (30% off)" */
+  /** e.g. "Winter Sale (40% off)" */
   label: string
   progress: SaleProgress | null
 }
@@ -259,45 +269,82 @@ export function progressFor(eligibleSubtotal: number): SaleProgress {
 }
 
 export type DiscountChoice = {
-  /** Which discount applies. 'none' when neither is available. */
-  source: 'sale' | 'coupon' | 'none'
-  /** The applied discount in dollars. */
+  /** Which promotion applies. 'none' when none is available. */
+  source: 'sale' | 'coupon' | 'free-shipping' | 'none'
+  /** The applied discount in dollars. Zero when free shipping is the winner. */
   amount: number
   /** Label for the applied line. */
   label: string
-  /** Sale value on this cart, shown even when the coupon wins. */
+  /** Sale value on this cart, shown even when something else wins. */
   saleAmount: number
   saleLabel: string
-  /** Coupon value on this cart, shown even when the sale wins. */
+  /** Coupon value on this cart, shown even when something else wins. */
   couponAmount: number
   couponLabel: string
+  /**
+   * True only when free shipping is the single winning promotion. Callers must
+   * waive shipping if and only if this is true — reading the coupon's own
+   * freeShipping flag instead would stack it on top of the product discount.
+   */
+  freeShippingApplied: boolean
+  /** Shipping value that was entered into the comparison, for display. */
+  freeShippingValue: number
 }
 
 /**
- * Coupons never stack with the automatic sale: compute both on the same cart and
- * apply the larger. Ties go to the sale, so removing a coupon can never reduce
- * the discount. Both figures are returned so the UI can show why one won.
+ * The one promotion rule: a cart receives exactly ONE promotional outcome.
  *
- * `couponAmount` must be whatever the caller's own coupon path produced, so the
- * comparison matches the value that will actually be charged.
+ * Three arms compete on the same cart — the automatic sale, the coupon's
+ * monetary discount, and the coupon's free shipping valued at the shipping that
+ * would actually be waived. The single largest wins and the others are
+ * discarded; nothing is ever summed.
+ *
+ * Ties go to the sale, so removing a coupon can never reduce what a shopper
+ * gets, and an affiliate coupon at exactly the sale rate yields one discount at
+ * that rate rather than two. Every arm's value is returned so the UI can show
+ * why one won.
+ *
+ * `couponAmount` must be whatever the caller's own coupon path produced, and
+ * `freeShippingValue` must be 0 unless the coupon actually carries free
+ * shipping AND the selected method is waivable (never express, never
+ * international) — otherwise the comparison would weigh a saving that cannot be
+ * granted.
  */
 export function chooseDiscount(
   sale: SaleDiscount,
   couponAmount: number,
   couponLabel: string,
+  freeShippingValue = 0,
 ): DiscountChoice {
   const saleAmount = sale.active ? sale.amount : 0
   const coupon = Math.max(0, couponAmount || 0)
+  const shipping = Math.max(0, freeShippingValue || 0)
 
   const base = {
     saleAmount,
     saleLabel: sale.label,
     couponAmount: coupon,
     couponLabel: couponLabel || '',
+    freeShippingValue: shipping,
+    freeShippingApplied: false,
   }
 
-  if (coupon > saleAmount) return { ...base, source: 'coupon', amount: coupon, label: couponLabel }
-  if (saleAmount > 0) return { ...base, source: 'sale', amount: saleAmount, label: sale.label }
+  // Sale first so it takes every tie.
+  if (saleAmount > 0 && saleAmount >= coupon && saleAmount >= shipping) {
+    return { ...base, source: 'sale', amount: saleAmount, label: sale.label }
+  }
+  if (coupon > 0 && coupon >= shipping) {
+    return { ...base, source: 'coupon', amount: coupon, label: couponLabel }
+  }
+  if (shipping > 0) {
+    return {
+      ...base,
+      source: 'free-shipping',
+      amount: 0,
+      label: couponLabel || 'Free shipping',
+      freeShippingApplied: true,
+    }
+  }
   return { ...base, source: 'none', amount: 0, label: '' }
 }
 
@@ -313,29 +360,10 @@ export function progressMessage(progress: SaleProgress | null): string {
   return `Add $${progress.amountToNextTier.toFixed(2)} more to unlock ${progress.nextTier!.percent}% off`
 }
 
-/**
- * The end date as advertised, derived from SALE_ENDS_AT so the copy can never
- * state a different day from the one the discount actually stops on. Rendered in
- * the timezone the sale was set in, with the US Eastern equivalent alongside,
- * since the store prices and ships from the US.
+/*
+ * `saleEndsLabel()` and the SALE_ENDS_TIMEZONE constants it formatted with were
+ * removed with the Winter Sale: the sale is open-ended, so there is no instant
+ * to advertise and any such helper would render "Invalid Date" off a null
+ * SALE_ENDS_AT. If a dated promotion returns, reinstate it alongside a non-null
+ * SALE_ENDS_AT rather than hardcoding a date in copy.
  */
-export function saleEndsLabel(): string {
-  const ends = new Date(SALE_ENDS_AT)
-  const day = ends.toLocaleString('en-US', {
-    timeZone: SALE_ENDS_TIMEZONE,
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  })
-  const time = ends.toLocaleString('en-US', {
-    timeZone: SALE_ENDS_TIMEZONE,
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-  const et = ends.toLocaleString('en-US', {
-    timeZone: 'America/New_York',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-  return `${day} at ${time} ${SALE_ENDS_TIMEZONE_LABEL} (${et} ET)`
-}

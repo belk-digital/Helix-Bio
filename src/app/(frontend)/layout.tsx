@@ -8,7 +8,6 @@ import { Header } from '@/components/shared/Header'
 import { Footer } from '@/components/shared/Footer'
 import { SmoothScroll } from '@/components/shared/SmoothScroll'
 import { Toaster } from '@/components/ui/sonner'
-import { SalePopup } from '@/components/sale/SalePopup'
 import { GlobalNavigationSpinner } from '@/components/shared/GlobalNavigationSpinner'
 import { CustomScrollbar } from '@/components/shared/CustomScrollbar'
 import { AgeGate } from '@/components/shared/AgeGate'
@@ -116,7 +115,9 @@ export default async function FrontendLayout({ children }: { children: React.Rea
                   <HomePreloaderWrapper>{children}</HomePreloaderWrapper>
                 </LayoutClientWrapper>
                 <Toaster />
-                <SalePopup />
+                {/* The Winter Sale runs without a popup by owner's decision. The
+                    sale is announced by the announcement bar and the marquee
+                    instead. Re-mount <SalePopup /> here to bring it back. */}
               </SmoothScroll>
             </div>
           </NextIntlClientProvider>

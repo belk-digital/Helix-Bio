@@ -22,12 +22,12 @@ import {
  * Renders nothing once the sale has ended, so callers need no date check.
  *
  * Two layouts, chosen by the shape of SALE_TIERS:
- *  - one tier (Early Black Friday): a flat card stating the single rate. There is
+ *  - one tier (Winter Sale): a flat card stating the single rate. There is
  *    nothing to unlock, so no track, no nodes and no "add $X more" message —
  *    a progress bar that is always full would just be noise.
  *  - two or more: the original tier track, one node per tier.
  *
- * Accent is white on black, matching the Black Friday banner and the announcement
+ * Accent is white on black, matching the sale popup and the announcement
  * bar. These sale surfaces deliberately sit outside the Helix blue palette for
  * the duration of the sale.
  */

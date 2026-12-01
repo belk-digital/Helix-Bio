@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import React from 'react'
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
-import { SALE_ENDS_AT } from '@/lib/sale/autoDiscount'
+import { SALE_ENDS_AT, SALE_TIERS } from '@/lib/sale/autoDiscount'
 
 // The post-sale set renders translated copy and a click-to-copy coupon pill.
 vi.mock('next-intl', () => ({
@@ -14,12 +14,26 @@ vi.mock('next-intl', () => ({
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn() } }))
 
-const DURING = new Date('2026-11-19T12:00:00.000Z')
-const AFTER = new Date('2026-11-24T18:30:00.000Z')
+const DURING = new Date('2026-12-01T12:00:00.000Z')
 
 /** Fresh module each time, so the module-scoped session dismissal starts clean. */
 async function freshBar() {
   vi.resetModules()
+  const mod = await import('@/components/shared/AnnouncementBar')
+  return mod.AnnouncementBar
+}
+
+/**
+ * The Winter Sale is open-ended, so no system time can stop it. Retiring the
+ * sale means setting SALE_ENDS_AT to a past instant, which is modelled here by
+ * making isSaleActive report false - the same signal the bar reads.
+ */
+async function freshBarSaleStopped() {
+  vi.resetModules()
+  vi.doMock('@/lib/sale/autoDiscount', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('@/lib/sale/autoDiscount')>()
+    return { ...actual, isSaleActive: () => false }
+  })
   const mod = await import('@/components/shared/AnnouncementBar')
   return mod.AnnouncementBar
 }
@@ -36,6 +50,9 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  // Drop any per-test sale mock. freshBar()/freshBarSaleStopped() each call
+  // resetModules themselves, so no extra reset is needed here.
+  vi.doUnmock('@/lib/sale/autoDiscount')
 })
 
 describe('AnnouncementBar', () => {
@@ -53,7 +70,7 @@ describe('AnnouncementBar', () => {
       seen.push(textOf())
     }
 
-    expect(seen[0]).toMatch(/early black friday . 30% off eligible products/i)
+    expect(seen[0]).toMatch(/winter sale . 40% off eligible products/i)
     expect(seen[1]).toMatch(/free secured shipping on orders over \$300/i)
     expect(seen[2]).toMatch(/applied automatically at checkout . no coupon needed/i)
     // Loops back round
@@ -170,18 +187,18 @@ describe('AnnouncementBar', () => {
       fresh = render(React.createElement(Reloaded)).container
     })
     expect(fresh.querySelector('[role="status"]')).toBeTruthy()
-    expect(textOf()).toMatch(/early black friday . 30% off eligible products/i)
+    expect(textOf()).toMatch(/winter sale . 40% off eligible products/i)
 
     // Nothing was written to storage
     expect(Object.keys(window.localStorage)).toHaveLength(0)
     expect(Object.keys(window.sessionStorage)).toHaveLength(0)
   })
 
-  it('falls back to the pre-sale announcements once the sale has ended', async () => {
-    vi.setSystemTime(AFTER)
-    expect(new Date(SALE_ENDS_AT) <= AFTER).toBe(true)
+  it('falls back to the pre-sale announcements once the sale is retired', async () => {
+    // No end date to pass: SALE_ENDS_AT is null for the open-ended Winter Sale.
+    expect(SALE_ENDS_AT).toBeNull()
 
-    const Bar = await freshBar()
+    const Bar = await freshBarSaleStopped()
     let container!: HTMLElement
     const onVisibilityChange = vi.fn()
     await act(async () => {
@@ -212,8 +229,7 @@ describe('AnnouncementBar', () => {
   })
 
   it('shows no coupon pill on the free-shipping message', async () => {
-    vi.setSystemTime(AFTER)
-    const Bar = await freshBar()
+    const Bar = await freshBarSaleStopped()
     let container!: HTMLElement
     await act(async () => {
       container = render(React.createElement(Bar)).container
@@ -225,7 +241,7 @@ describe('AnnouncementBar', () => {
     expect(container.querySelector('button[title]')).toBeNull()
   })
 
-  it('uses the white-on-black Black Friday theme, with no Halloween leftovers', async () => {
+  it('uses the white-on-black sale theme, with no Halloween leftovers', async () => {
     const Bar = await freshBar()
     let container!: HTMLElement
     await act(async () => {
@@ -252,7 +268,7 @@ describe('AnnouncementBar', () => {
       container = render(React.createElement(Bar)).container
     })
 
-    // One flat tier, so the strip may name 30% and no other rate.
+    // One flat tier, so the strip may name 40% and no other rate.
     expect(SALE_TIERS).toHaveLength(1)
     const seen: string[] = []
     for (let i = 0; i < 3; i++) {
@@ -262,7 +278,7 @@ describe('AnnouncementBar', () => {
       })
     }
     const all = seen.join(' ')
-    expect(all).toContain('30%')
-    expect(all).not.toMatch(/\b(20|25)%/)
+    expect(all).toContain('40%')
+    expect(all).not.toMatch(/\b(20|25|30)%/)
   })
 })

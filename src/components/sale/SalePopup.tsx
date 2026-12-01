@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useCallback, useEffect, useState } from 'react'
-import Image from 'next/image'
 import { X } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import { Link } from '@/i18n/navigation'
@@ -10,31 +9,24 @@ import {
   SALE_TIERS,
   SALE_EXCLUSION_NOTE,
   isSaleActive,
-  saleEndsLabel,
 } from '@/lib/sale/autoDiscount'
 
 /**
- * Sale popup: the supplied Early Black Friday banner over a dimmed page.
+ * Sale popup: the Winter Sale offer over a dimmed page.
  *
- * The banner carries the headline and the rate, so the card is the artwork plus
- * a close control and the compliance fine print the image does not state in
- * text. The artwork is shown whole — intrinsic size, `h-auto w-full`, no crop
- * and no forced aspect ratio — so next/image only ever scales it down.
+ * The Black Friday artwork was removed with that promotion and deliberately not
+ * replaced, so the card states the offer as text read off SALE_NAME and
+ * SALE_TIERS rather than carrying an image. Rate and name therefore track the
+ * sale configuration and cannot drift from what checkout charges.
  *
- * The end date still comes from lib/sale/autoDiscount, so the popup retires
- * itself on the same instant the discount does.
+ * There is no end-date line: the Winter Sale is open-ended and the popup
+ * retires only when SALE_ENDS_AT is set to a past instant.
  */
 
-const BANNER_SRC = '/images/early-black-friday-banner.png'
-// The supplied PNG's own pixel dimensions, so the rendered box matches its
-// aspect ratio exactly and the layout does not shift as it loads.
-const BANNER_WIDTH = 1672
-const BANNER_HEIGHT = 941
-
-// Keyed to this sale, so a visitor who dismissed the Halloween popup still sees
-// this one.
-const POPUP_DISMISSED_KEY = 'helix-black-friday-popup-dismissed'
-const BADGE_DISMISSED_KEY = 'helix-black-friday-badge-dismissed'
+// Keyed to this sale, so a visitor who dismissed the Black Friday popup still
+// sees this one.
+const POPUP_DISMISSED_KEY = 'helix-winter-sale-popup-dismissed'
+const BADGE_DISMISSED_KEY = 'helix-winter-sale-badge-dismissed'
 const OPEN_DELAY_MS = 3000
 
 /** The popup is a marketing surface — never over the funnel. */
@@ -95,7 +87,6 @@ export function SalePopup() {
   if (!mounted || suppressed || !isSaleActive()) return null
 
   const topTier = SALE_TIERS[SALE_TIERS.length - 1]
-  const endsLabel = saleEndsLabel()
 
   // Badge stands in for the popup once dismissed.
   if (!open) {
@@ -146,26 +137,33 @@ export function SalePopup() {
           <X size={18} strokeWidth={2.5} />
         </button>
 
-        {/* The banner is the whole call to action — the artwork carries its own
-            "Shop the sale" button, so the image itself is the link. */}
-        <Link href="/shop" onClick={close} className="block" aria-label="Shop the sale">
-          <Image
-            src={BANNER_SRC}
-            alt={`${SALE_NAME}: ${SALE_TIERS.map((t) => `${t.percent}% off`).join(', ')} on eligible products — premium peptides for research use only`}
-            width={BANNER_WIDTH}
-            height={BANNER_HEIGHT}
-            priority
-            sizes="(max-width: 1024px) 100vw, 980px"
-            className="h-auto w-full"
-          />
+        {/* No artwork by design — the offer is stated as text read off the sale
+            configuration, and the whole block is the link to the shop. */}
+        <Link
+          href="/shop"
+          onClick={close}
+          className="block px-6 py-10 text-center sm:px-10 sm:py-14"
+          aria-label="Shop the sale"
+        >
+          <span className="block text-[11px] font-bold uppercase tracking-[0.28em] text-white/50">
+            {SALE_NAME}
+          </span>
+          <span className="mt-3 block text-4xl font-bold tracking-tight text-white sm:text-6xl">
+            {topTier.percent}% off
+          </span>
+          <span className="mt-2 block text-sm text-white/60 sm:text-base">
+            on eligible products
+          </span>
+          <span className="mt-7 inline-block rounded-full bg-white px-7 py-2.5 text-sm font-bold text-ink">
+            Shop the sale
+          </span>
         </Link>
 
-        {/* Compliance line: the banner states the offer but not the end date or
-            the research-use restriction in text. */}
+        {/* Compliance line: states the restrictions the headline above does not. */}
         <p className="border-t border-white/[0.07] px-4 py-3 text-[10px] leading-relaxed text-white/35 sm:px-6">
           Applies automatically at checkout to eligible products, no code needed. {SALE_EXCLUSION_NOTE}.
-          It can&apos;t be combined with coupon codes: if you enter one, we&apos;ll show you which
-          is the better deal. Ends {endsLabel}. Research use only, not for human or veterinary use.
+          It can&apos;t be combined with coupon codes or other offers: if you enter one, we&apos;ll
+          apply whichever single deal is better. Research use only, not for human or veterinary use.
         </p>
       </div>
     </div>

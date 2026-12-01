@@ -372,18 +372,21 @@ export function CartClient() {
     }
   }
 
-  // Coupons never stack with the auto-tier — the larger of the two applies, and
-  // both figures stay visible so the shopper can see why one won.
+  // Exactly one promotion applies — the sale, the coupon, or free shipping
+  // valued at the shipping it would waive. Every figure stays visible so the
+  // shopper can see why one won. Mirrors checkout/actions.ts; the shipping
+  // method is not chosen yet here, so this preview values free shipping at the
+  // indicative shipping cost and checkout re-decides on the real method.
+  const waivableShipping = isFreeShipping ? (shippingCost || 0) : 0
   const discountChoice = chooseDiscount(
     sale,
     discountAmount,
     activeCoupon ? `${t('discount')}${activeCoupon.code ? ` (${activeCoupon.code})` : ''}` : '',
+    waivableShipping,
   )
   const appliedDiscount = discountChoice.amount
 
-  // Mirrors the rule enforced server-side in checkout/actions.ts —
-  // Express shipping is never free.
-  const qualifiesForFreeShipping = isFreeShipping || false
+  const qualifiesForFreeShipping = discountChoice.freeShippingApplied
   const finalShipping = (qualifiesForFreeShipping || subtotal === 0) ? 0 : (shippingCost || 0)
   // The processing fee is charged on the DISCOUNTED subtotal server-side, so the
   // percentage portion of the fetched fee is rebased here instead of using the
