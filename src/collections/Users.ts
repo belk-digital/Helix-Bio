@@ -92,7 +92,9 @@ export const Users: CollectionConfig = {
       ],
       // A customer's own update access only lets them PATCH their own record — without this,
       // that's enough to self-promote to admin. Only admins/staff may change this field.
-      access: { update: staffOnly },
+      // create is blocked too: the generic REST/GraphQL create endpoint has no hook sanitizing
+      // role, so without this a public POST to /api/users could set role: "admin" directly.
+      access: { create: staffOnly, update: staffOnly },
     },
 
     {

@@ -466,6 +466,26 @@ export function ProductClient({ product }: ProductClientProps) {
             {product.shortDescription || product.description?.substring(0, 200) + '...'}
           </p>
 
+          {/* Format cross-link. GLOW is sold as a lyophilised vial and as a prepared
+              spray, but the vial page offered no route to the spray, so a visitor who
+              wanted that format had to find it through search or the shop grid.
+              Deliberately scoped to this one slug rather than generalised: sibling
+              formats are not modelled in the product data, so there is nothing to
+              derive a link from, and inferring one from a "-spray" slug convention
+              would render dead links wherever the sibling does not exist. */}
+          {product.slug === 'glow' && (
+            <p className="text-ink/70 text-base md:text-lg leading-relaxed -mt-4 mb-8">
+              Prefer the spray format?{' '}
+              <Link
+                href="/product/glow-blend-spray"
+                className="font-semibold text-primary underline underline-offset-4 decoration-primary/30 hover:decoration-primary transition-colors"
+              >
+                Explore Glow Blend Spray
+              </Link>
+              .
+            </p>
+          )}
+
           {/* Variant Selector Container */}
           {product.variants.length > 1 && (
             <div className="mb-8 bg-white p-6 rounded-[32px] shadow-sm border border-ink/5">
