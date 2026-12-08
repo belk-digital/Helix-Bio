@@ -182,10 +182,11 @@ export async function revalidateCartPrices(items: CartLine[]): Promise<CartLine[
 }
 
 /**
- * Fetches the current price/stock for the required-accessory product (BAC water's 30ML
+ * Fetches the current price/stock for the required-accessory product (BAC water's 10ML
  * variant) so the cart store can silently add it whenever a peptide product is added.
  * Always reads fresh from Payload rather than caching, since price can change independently
  * of whatever page the shopper is currently on. Needles are no longer auto-added.
+ * The 30ML variant is retired (zero stock) — see fix/bac-water-30ml-retirement.
  */
 export async function getAutoAddAccessoryItems(): Promise<{
   bacWater: Omit<CartLine, 'lineId' | 'quantity'> | null
@@ -205,7 +206,7 @@ export async function getAutoAddAccessoryItems(): Promise<{
       console.log('BAC AUTO-ADD DEBUG: Found BAC product, variants length:', bacProduct.variants?.length)
       const variant = bacProduct.variants?.find((v: any) => {
         const sku = (v.sku || '').toUpperCase()
-        return sku === 'BACK-WATER-30ML' || sku === 'BAC-WATER-30ML' || sku === 'BACWAT-30ML'
+        return sku === 'BACK-WATER-10ML' || sku === 'BAC-WATER-10ML' || sku === 'BACWAT-10ML'
       }) || (bacProduct.variants && bacProduct.variants.length > 0 ? bacProduct.variants[bacProduct.variants.length - 1] : null)
       
       console.log('BAC AUTO-ADD DEBUG: Selected variant:', variant ? variant.sku : 'none')
