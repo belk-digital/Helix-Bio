@@ -1,7 +1,8 @@
 'use client'
 
 import React, { useCallback, useEffect, useState } from 'react'
-import { X } from 'lucide-react'
+import Image from 'next/image'
+import { X, ArrowRight } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import { Link } from '@/i18n/navigation'
 import {
@@ -12,16 +13,15 @@ import {
 } from '@/lib/sale/autoDiscount'
 
 /**
- * Sale popup: the Winter Sale offer over a dimmed page.
- *
- * The Black Friday artwork was removed with that promotion and deliberately not
- * replaced, so the card states the offer as text read off SALE_NAME and
- * SALE_TIERS rather than carrying an image. Rate and name therefore track the
- * sale configuration and cannot drift from what checkout charges.
+ * Sale popup: the Winter Sale banner over a dimmed page.
  *
  * There is no end-date line: the Winter Sale is open-ended and the popup
  * retires only when SALE_ENDS_AT is set to a past instant.
  */
+
+const BANNER_SRC = '/images/winter-sale-banner.png'
+const BANNER_WIDTH = 1672
+const BANNER_HEIGHT = 941
 
 // Keyed to this sale, so a visitor who dismissed the Black Friday popup still
 // sees this one.
@@ -137,25 +137,27 @@ export function SalePopup() {
           <X size={18} strokeWidth={2.5} />
         </button>
 
-        {/* No artwork by design — the offer is stated as text read off the sale
-            configuration, and the whole block is the link to the shop. */}
         <Link
           href="/shop"
           onClick={close}
-          className="block px-6 py-10 text-center sm:px-10 sm:py-14"
+          className="group relative block"
           aria-label="Shop the sale"
         >
-          <span className="block text-[11px] font-bold uppercase tracking-[0.28em] text-white/50">
-            {SALE_NAME}
+          <span className="sr-only">
+            {SALE_NAME} — {topTier.percent}% off eligible products
           </span>
-          <span className="mt-3 block text-4xl font-bold tracking-tight text-white sm:text-6xl">
-            {topTier.percent}% off
-          </span>
-          <span className="mt-2 block text-sm text-white/60 sm:text-base">
-            on eligible products
-          </span>
-          <span className="mt-7 inline-block rounded-full bg-white px-7 py-2.5 text-sm font-bold text-ink">
-            Shop the sale
+          <Image
+            src={BANNER_SRC}
+            alt={`${SALE_NAME}: ${topTier.percent}% off sitewide on eligible products — premium peptides for research use only`}
+            width={BANNER_WIDTH}
+            height={BANNER_HEIGHT}
+            priority
+            sizes="(max-width: 1024px) 100vw, 980px"
+            className="block h-auto w-full"
+          />
+          <span className="absolute bottom-[4.5%] left-[25.5%] inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0b4a8f] px-4 py-1.5 text-xs font-bold tracking-wide text-white shadow-lg transition-all duration-200 group-hover:scale-105 group-hover:bg-[#08386d] sm:gap-2 sm:px-7 sm:py-2.5 sm:text-sm">
+            Shop Now
+            <ArrowRight size={15} strokeWidth={2.5} className="transition-transform duration-200 group-hover:translate-x-0.5" />
           </span>
         </Link>
 

@@ -58,11 +58,14 @@ describe('SalePopup', () => {
     expect(container.querySelector('[role="dialog"]')).toBeTruthy()
   })
 
-  it('carries no artwork at all — the Black Friday banner was removed, not replaced', async () => {
+  it('renders the Winter Sale banner artwork and Shop Now CTA', async () => {
     const Popup = await freshPopup()
     const { container } = await openPopup(Popup)
 
-    expect(container.querySelector('img')).toBeNull()
+    const img = container.querySelector('img')
+    expect(img).toBeTruthy()
+    expect(img?.getAttribute('src')).toContain('winter-sale-banner.png')
+    expect(container.textContent).toContain('Shop Now')
     expect(container.innerHTML).not.toContain('early-black-friday-banner.png')
     expect(container.innerHTML.toLowerCase()).not.toContain('black friday')
     expect(container.innerHTML.toLowerCase()).not.toContain('halloween')

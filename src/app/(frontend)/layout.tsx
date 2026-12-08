@@ -12,6 +12,7 @@ import { GlobalNavigationSpinner } from '@/components/shared/GlobalNavigationSpi
 import { CustomScrollbar } from '@/components/shared/CustomScrollbar'
 import { AgeGate } from '@/components/shared/AgeGate'
 import { HomePreloaderWrapper } from '@/components/home/HomePreloaderWrapper'
+import { SalePopup } from '@/components/sale/SalePopup'
 import { getOgImageUrl } from '@/lib/utils'
 
 import '@/app/globals.css'
@@ -115,9 +116,7 @@ export default async function FrontendLayout({ children }: { children: React.Rea
                   <HomePreloaderWrapper>{children}</HomePreloaderWrapper>
                 </LayoutClientWrapper>
                 <Toaster />
-                {/* The Winter Sale runs without a popup by owner's decision. The
-                    sale is announced by the announcement bar and the marquee
-                    instead. Re-mount <SalePopup /> here to bring it back. */}
+                <SalePopup />
               </SmoothScroll>
             </div>
           </NextIntlClientProvider>
