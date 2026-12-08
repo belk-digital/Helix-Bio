@@ -117,7 +117,7 @@ export function SalePopup() {
 
   return (
     <div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-ink/80 p-3 backdrop-blur-sm sm:p-6 print:hidden"
+      className="fixed inset-0 z-[200] flex items-center justify-center overflow-y-auto bg-ink/80 p-3 backdrop-blur-sm sm:p-6 print:hidden"
       onClick={close}
       role="presentation"
     >
@@ -126,7 +126,7 @@ export function SalePopup() {
         aria-modal="true"
         aria-label={`${SALE_NAME} — ${topTier.percent}% off eligible products`}
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-[980px] overflow-hidden rounded-[18px] border border-white/10 bg-ink shadow-2xl"
+        className="relative max-h-[calc(100dvh-1.5rem)] w-full max-w-[min(980px,calc((100dvh-7rem)*1.7768))] overflow-y-auto rounded-[18px] border border-white/10 bg-ink shadow-2xl sm:max-h-[calc(100dvh-3rem)]"
       >
         <button
           type="button"
@@ -162,7 +162,7 @@ export function SalePopup() {
         </Link>
 
         {/* Compliance line: states the restrictions the headline above does not. */}
-        <p className="border-t border-white/[0.07] px-4 py-3 text-[10px] leading-relaxed text-white/35 sm:px-6">
+        <p className="border-t border-white/10 px-4 py-3 text-[10px] leading-relaxed text-white/75 sm:px-6 sm:text-[11px]">
           Applies automatically at checkout to eligible products, no code needed. {SALE_EXCLUSION_NOTE}.
           It can&apos;t be combined with coupon codes or other offers: if you enter one, we&apos;ll
           apply whichever single deal is better. Research use only, not for human or veterinary use.
