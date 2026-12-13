@@ -80,6 +80,12 @@ const nextConfig: NextConfig = {
       // No -spray entries: /product/retatrutide-spray and /product/tirzepatide-spray never
       // existed (zero commits in full git history), so there is no origin URL to redirect.
       { source: '/product/tirzepatide', destination: '/product/glp-1trz', statusCode: 301 },
+      // The two SS-31 monograph posts (blog-posts id 46 and id 109) covered nearly identical
+      // ground — names, cardiolipin mechanism, trial evidence, FDA status — splitting Google's
+      // ranking signal between them. id 109 (published 2026-11-16) is the more complete,
+      // canonical version; id 46's unique sections (sequence/CAS, identity verification, the
+      // mitochondrial-peptide comparison) were merged into id 109, so id 46 is now retired here.
+      { source: '/ss-31-peptide-elamipretide-cardiolipin-fda-status', destination: '/ss-31-elamipretide-names-trial-evidence', statusCode: 301 },
     ]
   },
   async rewrites() {
