@@ -2,7 +2,6 @@
 
 import React from 'react'
 import { motion } from 'framer-motion'
-import { ArrowUpRight, ArrowRight } from 'lucide-react'
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
 
@@ -34,7 +33,7 @@ export function CalculatorHero() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.2 }}
-          className="relative w-full h-[400px] sm:h-[450px] md:h-[550px] rounded-[2rem] md:rounded-[3rem] overflow-hidden mb-4 sm:mb-6 shadow-2xl group cursor-pointer bg-zinc-900"
+          className="relative w-full h-[400px] sm:h-[450px] md:h-[550px] rounded-[2rem] md:rounded-[3rem] overflow-hidden mb-4 sm:mb-6 shadow-2xl group bg-zinc-900"
         >
           <Image
             src="/HelixBio Images/multiple-vial.webp"
@@ -57,11 +56,6 @@ export function CalculatorHero() {
               </p>
             </div>
           </div>
-          
-          {/* Floating Icon */}
-          <div className="absolute bottom-10 right-10 z-20 w-12 h-12 bg-white/20 backdrop-blur-md rounded-full items-center justify-center border border-white/30 text-white transition-transform duration-500 group-hover:scale-110 group-hover:bg-white group-hover:text-ink hidden sm:flex">
-            <ArrowUpRight className="w-5 h-5" />
-          </div>
         </motion.div>
 
         {/* Stats Grid */}
@@ -80,9 +74,6 @@ export function CalculatorHero() {
                 ACCURACY
               </span>
             </div>
-            <button className="w-8 h-8 rounded-full bg-ink text-white flex items-center justify-center mb-1 hover:bg-primary transition-colors">
-              <ArrowRight className="w-4 h-4" />
-            </button>
           </motion.div>
           
           <motion.div 
