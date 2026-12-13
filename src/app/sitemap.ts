@@ -20,7 +20,10 @@ type Freq = MetadataRoute.Sitemap[number]['changeFrequency']
 // date. Emitting `new Date()` (the request time) made every static URL claim it changed on every
 // regeneration, which teaches search engines to ignore <lastmod> everywhere. Where a truthful date
 // exists (home / shop / blog index — derived from the newest product/post below) it is applied;
-// otherwise the field is omitted, which is valid and honest.
+// otherwise it falls back to STATIC_PAGES_LAST_REVIEWED, a fixed "last reviewed" date rather than
+// a dynamic one, updated by hand when these static pages' content actually changes.
+const STATIC_PAGES_LAST_REVIEWED = new Date('2026-12-12')
+
 const STATIC_PATHS: { path: string; priority: number; changeFrequency: Freq }[] = [
   { path: '', priority: 1.0, changeFrequency: 'daily' },
   { path: '/shop', priority: 0.9, changeFrequency: 'daily' },
@@ -107,7 +110,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   const staticEntries = STATIC_PATHS.map(({ path, priority, changeFrequency }) =>
-    entry(path, { priority, changeFrequency, lastModified: derivedLastModified[path] }),
+    entry(path, {
+      priority,
+      changeFrequency,
+      lastModified: derivedLastModified[path] ?? STATIC_PAGES_LAST_REVIEWED,
+    }),
   )
 
   return [...staticEntries, ...productEntries, ...postEntries]
