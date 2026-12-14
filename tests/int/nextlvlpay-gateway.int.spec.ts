@@ -54,7 +54,7 @@ afterEach(() => {
 })
 
 describe('findExistingNextlvlpayPayment — one PaymentIntent per order', () => {
-  const order = { id: 48, total: 10, nextlvlpayPaymentIntentId: 'pi_A' }
+  const order = { id: 48, orderNumber: '1048', total: 10, nextlvlpayPaymentIntentId: 'pi_A' }
 
   it('creates a new payment when the order has none yet', async () => {
     const spy = gatewayReturns({})
@@ -65,27 +65,32 @@ describe('findExistingNextlvlpayPayment — one PaymentIntent per order', () => 
   it.each(['requires_payment_method', 'requires_confirmation', 'requires_action'])(
     'reuses the existing PaymentIntent while it is still payable (%s)',
     async (status) => {
-      gatewayReturns({ status, amount: 1000, currency: 'usd', metadata: { helixOrderId: '48' } })
+      gatewayReturns({ status, amount: 1000, currency: 'usd', metadata: { orderNumber: '1048' } })
       expect(await findExistingNextlvlpayPayment(order)).toEqual({ kind: 'reuse', paymentIntentId: 'pi_A' })
     },
   )
 
+  it('also supports legacy helixOrderId metadata when reusing an existing PaymentIntent', async () => {
+    gatewayReturns({ status: 'requires_payment_method', amount: 1000, currency: 'usd', metadata: { helixOrderId: '48' } })
+    expect(await findExistingNextlvlpayPayment(order)).toEqual({ kind: 'reuse', paymentIntentId: 'pi_A' })
+  })
+
   it.each(['succeeded', 'processing', 'requires_capture'])(
     'never opens a second payment once the first is paid or paying (%s)',
     async (status) => {
-      gatewayReturns({ status, amount: 1000, currency: 'usd', metadata: { helixOrderId: '48' } })
+      gatewayReturns({ status, amount: 1000, currency: 'usd', metadata: { orderNumber: '1048' } })
       expect(await findExistingNextlvlpayPayment(order)).toEqual({ kind: 'already_paid' })
     },
   )
 
   it('opens a new payment only when the old one is dead, for another order, or for another amount', async () => {
-    gatewayReturns({ status: 'canceled', amount: 1000, currency: 'usd', metadata: { helixOrderId: '48' } })
+    gatewayReturns({ status: 'canceled', amount: 1000, currency: 'usd', metadata: { orderNumber: '1048' } })
     expect(await findExistingNextlvlpayPayment(order)).toEqual({ kind: 'create' })
 
-    gatewayReturns({ status: 'requires_payment_method', amount: 1000, currency: 'usd', metadata: { helixOrderId: '99' } })
+    gatewayReturns({ status: 'requires_payment_method', amount: 1000, currency: 'usd', metadata: { orderNumber: '9999' } })
     expect(await findExistingNextlvlpayPayment(order)).toEqual({ kind: 'create' })
 
-    gatewayReturns({ status: 'requires_payment_method', amount: 999, currency: 'usd', metadata: { helixOrderId: '48' } })
+    gatewayReturns({ status: 'requires_payment_method', amount: 999, currency: 'usd', metadata: { orderNumber: '1048' } })
     expect(await findExistingNextlvlpayPayment(order)).toEqual({ kind: 'create' })
   })
 
@@ -96,8 +101,8 @@ describe('findExistingNextlvlpayPayment — one PaymentIntent per order', () => 
 })
 
 describe('syncNextlvlpayRefund — refunds issued in Stripe reach the order', () => {
-  const baseOrder = (over: any = {}) => ({ id: 48, status: 'paid', paymentStatus: 'captured', nextlvlpayPaymentIntentId: 'pi_A', notes: [], ...over })
-  const paid = (over: any = {}) => ({ status: 'succeeded', amount: 1000, currency: 'usd', metadata: { helixOrderId: '48' }, amountRefunded: 0, ...over })
+  const baseOrder = (over: any = {}) => ({ id: 48, orderNumber: '1048', status: 'paid', paymentStatus: 'captured', nextlvlpayPaymentIntentId: 'pi_A', notes: [], ...over })
+  const paid = (over: any = {}) => ({ status: 'succeeded', amount: 1000, currency: 'usd', metadata: { orderNumber: '1048' }, amountRefunded: 0, ...over })
 
   it('marks the order refunded on a full refund', async () => {
     payloadMock.findByID.mockResolvedValue(baseOrder())
@@ -140,7 +145,7 @@ describe('syncNextlvlpayRefund — refunds issued in Stripe reach the order', ()
 
   it('refuses a payment that belongs to a different order, and reports gateway outages as errors', async () => {
     payloadMock.findByID.mockResolvedValue(baseOrder())
-    gatewayReturns(paid({ amountRefunded: 1000, metadata: { helixOrderId: '99' } }))
+    gatewayReturns(paid({ amountRefunded: 1000, metadata: { orderNumber: '9999' } }))
     expect((await syncNextlvlpayRefund('48')).error).toBe('Order/payment mismatch')
 
     gatewayReturns(null)

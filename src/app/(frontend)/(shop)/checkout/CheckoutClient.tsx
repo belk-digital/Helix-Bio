@@ -658,7 +658,12 @@ export function CheckoutClient() {
       // Cart is intentionally left intact here — the customer hasn't paid yet, they're only
       // being redirected to nextlvlpay's hosted card page. It's cleared once payment actually
       // succeeds (see OrderConfirmationClient's sync fallback / the webhook-driven finalize).
-      window.location.href = orderRes.redirectUrl
+      const link = document.createElement('a')
+      link.href = orderRes.redirectUrl
+      link.rel = 'noreferrer'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
     } catch (e: any) {
       toast.error(t('unexpectedError'))
       setIsProcessing(false)

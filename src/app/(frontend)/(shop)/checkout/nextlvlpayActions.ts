@@ -69,10 +69,9 @@ export async function createNextlvlpayPayment(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        orderId: String(order.id),
+        orderNumber: String(order.orderNumber || order.id),
         amount: order.total,
         currency: 'usd',
-        returnUrl: `${origin}/order-confirmation/${order.id}`,
       }),
     })
 
@@ -137,9 +136,13 @@ export async function syncNextlvlpayPaymentStatus(orderId: string): Promise<{ su
 
     // Never trust the caller-supplied orderId beyond using it to look up the order above — the
     // order to finalize is only ever the one nextlvlpay's own PaymentIntent metadata names.
-    const trueOrderId = data.metadata?.helixOrderId
-    if (!trueOrderId || trueOrderId !== String(orderId)) {
-      console.error(`syncNextlvlpayPaymentStatus: orderId mismatch (requested ${orderId}, PaymentIntent belongs to ${trueOrderId})`)
+    const metaOrderNumber = data.metadata?.orderNumber
+    const metaLegacyOrderId = data.metadata?.helixOrderId
+    const matchesOrder =
+      (metaOrderNumber && order.orderNumber && metaOrderNumber === String(order.orderNumber)) ||
+      (metaLegacyOrderId && metaLegacyOrderId === String(orderId))
+    if (!matchesOrder) {
+      console.error(`syncNextlvlpayPaymentStatus: order mismatch (requested ${orderId} #${order.orderNumber}, PaymentIntent metadata ${JSON.stringify(data.metadata)})`)
       return { error: 'Order/payment mismatch' }
     }
 

@@ -54,6 +54,7 @@ export type ExistingPayment =
  */
 export async function findExistingNextlvlpayPayment(order: {
   id: number | string
+  orderNumber?: string | null
   total?: number | null
   nextlvlpayPaymentIntentId?: string | null
 }): Promise<ExistingPayment> {
@@ -64,7 +65,12 @@ export async function findExistingNextlvlpayPayment(order: {
   if (!existing) return { kind: 'create' }
 
   const expectedCents = Math.round((order.total || 0) * 100)
-  if (existing.metadata?.helixOrderId !== String(order.id) || existing.amount !== expectedCents) {
+  const metaOrderNumber = existing.metadata?.orderNumber
+  const metaLegacyOrderId = existing.metadata?.helixOrderId
+  const matchesOrder =
+    (metaOrderNumber && order.orderNumber && metaOrderNumber === String(order.orderNumber)) ||
+    (metaLegacyOrderId && metaLegacyOrderId === String(order.id))
+  if (!matchesOrder || existing.amount !== expectedCents) {
     return { kind: 'create' }
   }
 
@@ -94,8 +100,13 @@ export async function syncNextlvlpayRefund(
     const data = await fetchNextlvlpayStatus(paymentIntentId)
     if (!data) return { error: 'Failed to reach nextlvlpay for status check' }
 
-    if (!data.metadata?.helixOrderId || data.metadata.helixOrderId !== String(orderId)) {
-      console.error(`syncNextlvlpayRefund: orderId mismatch (requested ${orderId}, PaymentIntent belongs to ${data.metadata?.helixOrderId})`)
+    const metaOrderNumber = data.metadata?.orderNumber
+    const metaLegacyOrderId = data.metadata?.helixOrderId
+    const matchesOrder =
+      (metaOrderNumber && order.orderNumber && metaOrderNumber === String(order.orderNumber)) ||
+      (metaLegacyOrderId && metaLegacyOrderId === String(orderId))
+    if (!matchesOrder) {
+      console.error(`syncNextlvlpayRefund: order mismatch (requested ${orderId} #${order.orderNumber}, PaymentIntent metadata ${JSON.stringify(data.metadata)})`)
       return { error: 'Order/payment mismatch' }
     }
 

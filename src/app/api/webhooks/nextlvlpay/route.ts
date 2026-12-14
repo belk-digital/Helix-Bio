@@ -14,23 +14,42 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { orderId, eventType } = await req.json()
-    if (!orderId || !eventType) {
-      return new Response('Missing orderId or eventType', { status: 400 })
+    const { orderNumber, orderId, eventType } = await req.json()
+    if ((!orderNumber && !orderId) || !eventType) {
+      return new Response('Missing orderNumber/orderId or eventType', { status: 400 })
+    }
+
+    let resolvedOrderId = orderId ? String(orderId) : ''
+    if (!resolvedOrderId && orderNumber) {
+      const { getPayload } = await import('payload')
+      const { default: configPromise } = await import('@payload-config')
+      const payload = await getPayload({ config: configPromise })
+      const found = await payload.find({
+        collection: 'orders',
+        where: { orderNumber: { equals: String(orderNumber) } },
+        limit: 1,
+        depth: 0,
+        overrideAccess: true,
+      })
+      const doc = found.docs[0]
+      if (!doc) {
+        return new Response(`Order not found for orderNumber ${orderNumber}`, { status: 404 })
+      }
+      resolvedOrderId = String(doc.id)
     }
 
     if (eventType === 'succeeded') {
       const { syncNextlvlpayPaymentStatus } = await import(
         '@/app/(frontend)/(shop)/checkout/nextlvlpayActions'
       )
-      const result = await syncNextlvlpayPaymentStatus(String(orderId))
+      const result = await syncNextlvlpayPaymentStatus(resolvedOrderId)
       if (result.error) {
         // Let nextlvlpay retry — this failed for a reason other than "not paid yet".
         return new Response(result.error, { status: 500 })
       }
     } else if (eventType === 'refunded') {
       const { syncNextlvlpayRefund } = await import('@/lib/orders/nextlvlpayGateway')
-      const result = await syncNextlvlpayRefund(String(orderId))
+      const result = await syncNextlvlpayRefund(resolvedOrderId)
       if (result.error) {
         return new Response(result.error, { status: 500 })
       }
@@ -38,7 +57,7 @@ export async function POST(req: Request) {
       const { cancelUnfinalizedOrder } = await import(
         '@/app/(frontend)/(shop)/checkout/nextlvlpayActions'
       )
-      await cancelUnfinalizedOrder(orderId)
+      await cancelUnfinalizedOrder(resolvedOrderId)
     }
 
     return new Response('Webhook handled successfully', { status: 200 })

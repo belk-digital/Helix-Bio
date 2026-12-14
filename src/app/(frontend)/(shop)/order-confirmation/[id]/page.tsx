@@ -14,33 +14,50 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export default async function OrderConfirmationPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function OrderConfirmationPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ lookup?: string }>
+}) {
   const { id } = await params
+  const { lookup } = await searchParams
   const t = await getTranslations('orderConfirmation')
 
   if (!id || id === 'success') {
     return notFound()
   }
 
-  const { cookies } = await import('next/headers')
-  const cookieStore = await cookies()
-  const isCookieAuthorized = cookieStore.get(`order_auth_${id}`)?.value === 'true'
-
   const payload = await getPayload({ config: configPromise })
   
   let order;
   try {
-     const numericId = parseInt(id, 10)
-     order = await payload.findByID({
-       collection: 'orders',
-       id: isNaN(numericId) ? id : numericId,
-       depth: 2
-     })
+    if (lookup === 'orderNumber') {
+      const res = await payload.find({
+        collection: 'orders',
+        where: { orderNumber: { equals: id } },
+        limit: 1,
+        depth: 2,
+      })
+      order = res.docs[0]
+    } else {
+      const numericId = parseInt(id, 10)
+      order = await payload.findByID({
+        collection: 'orders',
+        id: isNaN(numericId) ? id : numericId,
+        depth: 2
+      })
+    }
   } catch (e) {
      return notFound()
   }
 
   if (!order) return notFound()
+
+  const { cookies } = await import('next/headers')
+  const cookieStore = await cookies()
+  const isCookieAuthorized = cookieStore.get(`order_auth_${order.id}`)?.value === 'true'
 
   // 1. Check Cookie Auth (Guest or Immediate Post-Checkout)
   let isAuthorized = isCookieAuthorized;
