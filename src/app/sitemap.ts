@@ -68,7 +68,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const payload = await getPayload({ config: configPromise })
     const { docs: products } = await payload.find({
       collection: 'products',
-      where: { status: { equals: 'active' } },
+      // isVisible: false covers internal/test products that are active (purchasable) but not
+      // meant to be publicly discoverable — same flag already used to hide them from the shop
+      // grid, search, and mega menu.
+      where: { and: [{ status: { equals: 'active' } }, { isVisible: { not_equals: false } }] },
       limit: 1000,
       depth: 0,
     })

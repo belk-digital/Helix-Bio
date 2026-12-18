@@ -6,7 +6,9 @@ import { indexNowHooks } from '../hooks/indexnow'
 // Ping IndexNow (Bing/Copilot) when an active product is created, edited or removed.
 const productIndexNow = indexNowHooks({
   pathFor: (doc) => (doc?.slug ? `/product/${doc.slug}` : null),
-  isLive: (doc) => doc?.status === 'active',
+  // isVisible: false already hides a product from the shop grid, search, and mega menu —
+  // extend that same meaning to "don't submit for indexing either" (e.g. internal test products).
+  isLive: (doc) => doc?.status === 'active' && doc?.isVisible !== false,
 })
 
 export const Products: CollectionConfig = {

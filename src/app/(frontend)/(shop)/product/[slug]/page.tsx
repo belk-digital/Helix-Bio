@@ -74,9 +74,11 @@ export async function generateMetadata({
     },
     alternates: {
       canonical: true ? `/product/${slug}` : `/${locale}/product/${slug}`,
-      
+
     },
-    robots: undefined,
+    // isVisible: false = active/purchasable but intentionally not public (e.g. internal test
+    // products) — same flag already used to hide it from the shop grid, search, and mega menu.
+    robots: product.isVisible === false ? { index: false, follow: false } : undefined,
   }
 }
 
