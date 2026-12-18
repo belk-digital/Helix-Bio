@@ -52,7 +52,7 @@ type OrderData = {
   discountTotal?: number
   redeemedPoints?: number
   couponCode?: string
-  paymentMethod: 'stripe' | 'zelle' | 'amex' | 'circoflows' | 'stripe_link' | 'nextlvlpay' | 'dataopt'
+  paymentMethod: 'stripe' | 'zelle' | 'amex' | 'circoflows' | 'stripe_link' | 'nextlvlpay' | 'dataopt' | 'cleargateway'
   paymentStatus: 'unpaid' | 'authorized' | 'captured' | 'refunded'
 }
 
@@ -64,7 +64,7 @@ type SyncResult = { success?: boolean; status?: string; error?: string }
 // Methods paid through an automated gateway, whose payment is verified against that gateway
 // (as opposed to Zelle / Stripe Link, where "unpaid" is the expected state until a person
 // confirms it by hand).
-const VERIFIABLE_METHODS: string[] = ['nextlvlpay', 'circoflows', 'dataopt']
+const VERIFIABLE_METHODS: string[] = ['nextlvlpay', 'circoflows', 'dataopt', 'cleargateway']
 
 // Gateway statuses meaning "no payment was made" — as opposed to one still in progress.
 const NOT_PAID_STATUSES = ['requires_payment_method', 'requires_action', 'canceled', 'declined', 'failed', 'tx_mismatch']
@@ -146,6 +146,9 @@ export function OrderConfirmationClient({ order }: { order: OrderData }) {
         }
         if (order.paymentMethod === 'dataopt') {
           return await (await import('../../checkout/dataoptActions')).syncDataOptPaymentStatus(order.orderId)
+        }
+        if (order.paymentMethod === 'cleargateway') {
+          return await (await import('../../checkout/cleargatewayActions')).syncClearGatewayPaymentStatus(order.orderId)
         }
         return await (await import('../../checkout/nextlvlpayActions')).syncNextlvlpayPaymentStatus(order.orderId)
       } catch {
@@ -269,6 +272,7 @@ export function OrderConfirmationClient({ order }: { order: OrderData }) {
     stripe_link: 'Stripe (Custom Link)',
     nextlvlpay: t('paymentMethodCard'),
     dataopt: 'Cryptocurrency',
+    cleargateway: t('paymentMethodCard'),
   }
 
   const renderOrderSummary = () => (

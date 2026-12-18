@@ -34,6 +34,7 @@ import { PayoutRequests } from './collections/PayoutRequests'
 import { ProcessingFees } from './collections/ProcessingFees'
 import { MilitaryDiscountRequests } from './collections/MilitaryDiscountRequests'
 import { Trash } from './collections/Trash'
+import { ClearGatewayWebhookEvents } from './collections/ClearGatewayWebhookEvents'
 import { AffiliateSettings } from './globals/AffiliateSettings'
 import { BlogAuthorProfile } from './globals/BlogAuthorProfile'
 import { PaymentMethodsSettings } from './globals/PaymentMethodsSettings'
@@ -75,6 +76,7 @@ export default buildConfig({
   collections: [
     Trash,
     OrderCounters,
+    ClearGatewayWebhookEvents,
     Users,
     Media,
     BlogMedia,

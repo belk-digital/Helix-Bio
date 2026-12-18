@@ -272,10 +272,32 @@ export const Orders: CollectionConfig = {
         { label: 'Stripe (Custom Payment Link)', value: 'stripe_link' },
         { label: 'Card (via NextLvlPay)', value: 'nextlvlpay' },
         { label: 'Crypto (via Data-opt)', value: 'dataopt' },
+        { label: 'Card (via ClearGateway)', value: 'cleargateway' },
       ],
       admin: {
         position: 'sidebar',
         description: 'Zelle orders require manual payment confirmation before fulfillment.',
+      },
+    },
+    {
+      name: 'cleargatewayPaymentId',
+      type: 'text',
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        description: 'ClearGateway payment_intent id, for support/reconciliation lookups.',
+        condition: (data) => data?.paymentMethod === 'cleargateway',
+      },
+    },
+    {
+      name: 'cleargatewayPaymentAttempt',
+      type: 'number',
+      defaultValue: 0,
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        description: 'How many payment_intents have been created for this order (used to build each Idempotency-Key).',
+        condition: (data) => data?.paymentMethod === 'cleargateway',
       },
     },
     {

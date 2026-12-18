@@ -69,6 +69,7 @@ export interface Config {
   collections: {
     trash: Trash;
     order_counters: OrderCounter;
+    cleargateway_webhook_events: CleargatewayWebhookEvent;
     users: User;
     media: Media;
     'blog-media': BlogMedia;
@@ -103,6 +104,7 @@ export interface Config {
   collectionsSelect: {
     trash: TrashSelect<false> | TrashSelect<true>;
     order_counters: OrderCountersSelect<false> | OrderCountersSelect<true>;
+    cleargateway_webhook_events: CleargatewayWebhookEventsSelect<false> | CleargatewayWebhookEventsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'blog-media': BlogMediaSelect<false> | BlogMediaSelect<true>;
@@ -205,6 +207,18 @@ export interface Trash {
 export interface OrderCounter {
   id: number;
   counter: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cleargateway_webhook_events".
+ */
+export interface CleargatewayWebhookEvent {
+  id: number;
+  eventId: string;
+  type?: string | null;
+  receivedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -840,7 +854,16 @@ export interface Order {
   /**
    * Zelle orders require manual payment confirmation before fulfillment.
    */
-  paymentMethod?: ('stripe' | 'zelle' | 'amex' | 'circoflows' | 'stripe_link' | 'nextlvlpay' | 'dataopt') | null;
+  paymentMethod?:
+    ('stripe' | 'zelle' | 'amex' | 'circoflows' | 'stripe_link' | 'nextlvlpay' | 'dataopt' | 'cleargateway') | null;
+  /**
+   * ClearGateway payment_intent id, for support/reconciliation lookups.
+   */
+  cleargatewayPaymentId?: string | null;
+  /**
+   * How many payment_intents have been created for this order (used to build each Idempotency-Key).
+   */
+  cleargatewayPaymentAttempt?: number | null;
   /**
    * Data-opt receiptId, for support/reconciliation lookups.
    */
@@ -1467,6 +1490,10 @@ export interface PayloadLockedDocument {
         value: number | OrderCounter;
       } | null)
     | ({
+        relationTo: 'cleargateway_webhook_events';
+        value: number | CleargatewayWebhookEvent;
+      } | null)
+    | ({
         relationTo: 'users';
         value: number | User;
       } | null)
@@ -1627,6 +1654,17 @@ export interface TrashSelect<T extends boolean = true> {
 export interface OrderCountersSelect<T extends boolean = true> {
   id?: T;
   counter?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "cleargateway_webhook_events_select".
+ */
+export interface CleargatewayWebhookEventsSelect<T extends boolean = true> {
+  eventId?: T;
+  type?: T;
+  receivedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2063,6 +2101,8 @@ export interface OrdersSelect<T extends boolean = true> {
   shipstationSyncAttempts?: T;
   shipstationSyncedAt?: T;
   paymentMethod?: T;
+  cleargatewayPaymentId?: T;
+  cleargatewayPaymentAttempt?: T;
   dataoptReceiptId?: T;
   dataoptTransactionHash?: T;
   circoflowsTransactionId?: T;
@@ -2544,7 +2584,7 @@ export interface PaymentMethod {
     /**
      * Which checkout code path this row controls.
      */
-    key: 'zelle' | 'nextlvlpay' | 'stripe_link' | 'circoflows' | 'dataopt';
+    key: 'zelle' | 'nextlvlpay' | 'stripe_link' | 'circoflows' | 'dataopt' | 'cleargateway';
     enabled?: boolean | null;
     /**
      * Shown as the option's title at checkout, e.g. "Zelle" or "Credit / Debit Card".

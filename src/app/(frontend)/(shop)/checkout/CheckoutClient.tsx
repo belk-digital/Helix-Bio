@@ -61,6 +61,10 @@ const PAYMENT_METHOD_VISUALS: Record<string, { icon: React.ReactNode; badge?: Re
     icon: <CreditCard size={14} className="text-gray-400" />,
     badge: CARD_BRAND_BADGES,
   },
+  cleargateway: {
+    icon: <CreditCard size={14} className="text-gray-400" />,
+    badge: CARD_BRAND_BADGES,
+  },
   dataopt: {
     icon: <Wallet size={14} className="text-amber-600" />,
     badge: (
@@ -93,6 +97,9 @@ const DEFAULT_PAYMENT_METHODS = [
   // admin flips this on from the payment-methods CMS global once verified. Same pattern CircoFlows
   // used while unverified.
   { key: 'dataopt', enabled: false, label: 'Pay with Crypto', description: "You'll be securely redirected to complete your crypto payment." },
+  // Disabled by default until a real API key/webhook secret is configured — an admin flips this
+  // on from the payment-methods CMS global once ClearGateway credentials are live.
+  { key: 'cleargateway', enabled: false, label: 'Credit / Debit Card', description: "You'll be securely redirected to enter your card details." },
 ]
 
 export function CheckoutClient() {
@@ -119,7 +126,7 @@ export function CheckoutClient() {
   // Form State
   const [attemptedSubmit, setAttemptedSubmit] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'zelle' | 'amex' | 'circoflows' | 'stripe_link' | 'nextlvlpay' | 'dataopt'>(
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'zelle' | 'amex' | 'circoflows' | 'stripe_link' | 'nextlvlpay' | 'dataopt' | 'cleargateway'>(
     (DEFAULT_PAYMENT_METHODS.find((m) => m.enabled)?.key as any) || 'zelle'
   )
   const [paymentMethodsConfig, setPaymentMethodsConfig] = useState<any[]>(DEFAULT_PAYMENT_METHODS)
@@ -707,6 +714,43 @@ export function CheckoutClient() {
     }
   }
 
+  const handleClearGatewayPlaceOrder = async () => {
+    setAttemptedSubmit(true)
+    if (!formData.email || !formData.firstName || !formData.address || !formData.city || !formData.state || !formData.zip || !formData.phone) {
+      toast.error(t('fillRequiredFieldsOrder'))
+      return
+    }
+
+    setIsProcessing(true)
+
+    try {
+      const { createClearGatewayPayment } = await import('./cleargatewayActions')
+      const orderRes = await createClearGatewayPayment(
+        items, shippingMethod, appliedCoupon?.code, isRedeemingPoints,
+        { ...formData, email: user?.email || formData.email },
+        user?.id as string,
+        selectedAddressId === 'new'
+      )
+
+      if (orderRes.error || !orderRes.redirectUrl) {
+        toast.error(orderRes.error || t('freeOrderInitFailed'))
+        if ((orderRes as any).priceChanged && (orderRes as any).updatedItems) {
+          useCartStore.getState().setItems((orderRes as any).updatedItems)
+        }
+        setIsProcessing(false)
+        return
+      }
+
+      // Cart is intentionally left intact here — the customer hasn't paid yet, they're only
+      // being redirected to ClearGateway's hosted checkout page. It's cleared once payment actually
+      // succeeds (see OrderConfirmationClient's sync fallback / the webhook-driven finalize).
+      window.location.href = orderRes.redirectUrl
+    } catch (e: any) {
+      toast.error(t('unexpectedError'))
+      setIsProcessing(false)
+    }
+  }
+
   useEffect(() => {
     if (storedCouponCode && !isVerifyingCoupon) {
       handleApplyCoupon(undefined, storedCouponCode)
@@ -1282,6 +1326,7 @@ export function CheckoutClient() {
                         selectedPaymentMethod === 'circoflows' ? handleCircoFlowsPlaceOrder :
                         selectedPaymentMethod === 'nextlvlpay' ? handleNextlvlpayPlaceOrder :
                         selectedPaymentMethod === 'dataopt' ? handleDataOptPlaceOrder :
+                        selectedPaymentMethod === 'cleargateway' ? handleClearGatewayPlaceOrder :
                         selectedPaymentMethod === 'zelle' ? handleZellePlaceOrder : handleStripeLinkPlaceOrder
                       } disabled={isProcessing} size="lg" className="w-full h-14 rounded-[12px] bg-black font-bold text-[11px] tracking-[0.2em] uppercase text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all group">
                         {isProcessing ? <Loader2 className="animate-spin" /> : t('placeOrder')}

@@ -33,6 +33,8 @@ import * as migration_20261011_030000_fix_order_total_precision from './20261011
 import * as migration_20261117_120000_add_product_enquiries from './20261117_120000_add_product_enquiries';
 import * as migration_20261117_160000_remove_product_enquiries from './20261117_160000_remove_product_enquiries';
 import * as migration_20261123_120000_add_order_shipstation_fields from './20261123_120000_add_order_shipstation_fields';
+import * as migration_20261218_120000_add_cleargateway_payment_method from './20261218_120000_add_cleargateway_payment_method';
+import * as migration_20261218_120100_seed_cleargateway_payment_method_global from './20261218_120100_seed_cleargateway_payment_method_global';
 
 export const migrations = [
   {
@@ -209,5 +211,15 @@ export const migrations = [
     up: migration_20261123_120000_add_order_shipstation_fields.up,
     down: migration_20261123_120000_add_order_shipstation_fields.down,
     name: '20261123_120000_add_order_shipstation_fields',
+  },
+  {
+    up: migration_20261218_120000_add_cleargateway_payment_method.up,
+    down: migration_20261218_120000_add_cleargateway_payment_method.down,
+    name: '20261218_120000_add_cleargateway_payment_method',
+  },
+  {
+    up: migration_20261218_120100_seed_cleargateway_payment_method_global.up,
+    down: migration_20261218_120100_seed_cleargateway_payment_method_global.down,
+    name: '20261218_120100_seed_cleargateway_payment_method_global',
   },
 ];

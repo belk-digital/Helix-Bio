@@ -37,6 +37,7 @@ export const PaymentMethodsSettings: GlobalConfig = {
             { label: 'Stripe (Custom Payment Link)', value: 'stripe_link' },
             { label: 'Card (via CircoFlows)', value: 'circoflows' },
             { label: 'Crypto (via Data-opt)', value: 'dataopt' },
+            { label: 'Card (via ClearGateway)', value: 'cleargateway' },
           ],
           admin: {
             description: 'Which checkout code path this row controls.',
