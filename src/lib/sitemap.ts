@@ -1,12 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
-import * as Sentry from '@sentry/nextjs'
-
-// Without this, Next.js treats sitemap.xml as fully static (no dynamic APIs are used
-// inside it) and freezes it at build time — new products/posts silently stop appearing
-// in the sitemap until the next deploy. Regenerate hourly instead.
-export const revalidate = 3600
 
 const baseUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'https://helixbiochem.com'
 
@@ -58,15 +52,15 @@ function newest(dates: (Date | undefined)[]): Date | undefined {
   return valid.length ? new Date(Math.max(...valid.map((d) => d.getTime()))) : undefined
 }
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const productEntries: MetadataRoute.Sitemap = []
-  const postEntries: MetadataRoute.Sitemap = []
-  const productDates: Date[] = []
-  const postDates: Date[] = []
-
-  try {
-    const payload = await getPayload({ config: configPromise })
-    const { docs: products } = await payload.find({
+/**
+ * Collects every sitemap entry. Database errors are deliberately NOT caught: the route that calls
+ * this is regenerated hourly, and when a regeneration throws, the last good copy keeps being
+ * served. Swallowing the error would replace it with a sitemap that is missing most URLs.
+ */
+async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
+  const payload = await getPayload({ config: configPromise })
+  const [{ docs: products }, { docs: posts }] = await Promise.all([
+    payload.find({
       collection: 'products',
       // isVisible: false covers internal/test products that are active (purchasable) but not
       // meant to be publicly discoverable — same flag already used to hide them from the shop
@@ -74,36 +68,29 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       where: { and: [{ status: { equals: 'active' } }, { isVisible: { not_equals: false } }] },
       limit: 1000,
       depth: 0,
-    })
-
-    for (const product of products) {
-      const lastModified = product.updatedAt ? new Date(product.updatedAt) : undefined
-      if (lastModified) productDates.push(lastModified)
-      productEntries.push(entry(`/product/${product.slug}`, { lastModified, priority: 0.8, changeFrequency: 'weekly' }))
-    }
-  } catch (error) {
-    console.error('sitemap: failed to fetch products', error)
-    Sentry.captureException(error, { tags: { route: 'sitemap.xml' } })
-  }
-
-  try {
-    const payload = await getPayload({ config: configPromise })
-    const { docs: posts } = await payload.find({
+    }),
+    payload.find({
       collection: 'blog-posts',
       where: { status: { equals: 'published' } },
       limit: 1000,
       depth: 0,
-    })
+    }),
+  ])
 
-    for (const post of posts) {
-      const lastModified = post.updatedAt ? new Date(post.updatedAt) : undefined
-      if (lastModified) postDates.push(lastModified)
-      postEntries.push(entry(`/${post.slug}`, { lastModified, priority: 0.6, changeFrequency: 'monthly' }))
-    }
-  } catch (error) {
-    console.error('sitemap: failed to fetch blog posts', error)
-    Sentry.captureException(error, { tags: { route: 'sitemap.xml' } })
-  }
+  const productDates: Date[] = []
+  const postDates: Date[] = []
+
+  const productEntries = products.map((product) => {
+    const lastModified = product.updatedAt ? new Date(product.updatedAt) : undefined
+    if (lastModified) productDates.push(lastModified)
+    return entry(`/product/${product.slug}`, { lastModified, priority: 0.8, changeFrequency: 'weekly' })
+  })
+
+  const postEntries = posts.map((post) => {
+    const lastModified = post.updatedAt ? new Date(post.updatedAt) : undefined
+    if (lastModified) postDates.push(lastModified)
+    return entry(`/${post.slug}`, { lastModified, priority: 0.6, changeFrequency: 'monthly' })
+  })
 
   // Truthful dates for the listing pages: they change when their contents change.
   const derivedLastModified: Record<string, Date | undefined> = {
@@ -121,4 +108,29 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   )
 
   return [...staticEntries, ...productEntries, ...postEntries]
+}
+
+const escapeXml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
+
+/** Builds the XML served at /sitemap.xml (same format Next.js produces for a sitemap.ts file). */
+export async function buildSitemapXml(): Promise<string> {
+  const entries = await getSitemapEntries()
+
+  const body = entries
+    .map(({ url, lastModified, changeFrequency, priority }) =>
+      [
+        '<url>',
+        `<loc>${escapeXml(url)}</loc>`,
+        lastModified ? `<lastmod>${new Date(lastModified).toISOString()}</lastmod>` : '',
+        changeFrequency ? `<changefreq>${changeFrequency}</changefreq>` : '',
+        priority !== undefined ? `<priority>${priority}</priority>` : '',
+        '</url>',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    )
+    .join('\n')
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`
 }

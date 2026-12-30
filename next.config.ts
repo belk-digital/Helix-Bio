@@ -93,6 +93,8 @@ const nextConfig: NextConfig = {
       // IndexNow ownership file: engines require https://<host>/<key>.txt at the site root.
       // afterFiles semantics mean real files in /public (llms.txt, llms-full.txt) still win.
       { source: '/:k([A-Za-z0-9-]{8,128}).txt', destination: '/api/indexnow/key?k=:k' },
+      // See src/app/api/sitemap/route.ts for why this is not a sitemap.ts file.
+      { source: '/sitemap.xml', destination: '/api/sitemap' },
     ]
   },
   async headers() {
